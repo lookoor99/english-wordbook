@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#4f6bed">
+  <title>登录 · 轻松背单词</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>📘</text></svg>">
+  <link rel="stylesheet" href="css/style.css">
+  <script src="js/auth.js"></script>
+  <script>
+    // 跟随学习进度里的主题设置（深色 / 浅色 / 跟随系统）
+    (function () {
+      var t = 'auto';
+      try { t = JSON.parse(localStorage.getItem('wordbook.progress.v1')).settings.theme || 'auto'; } catch (e) {}
+      var dark = t === 'dark' || (t === 'auto' && window.matchMedia('(prefers-color-scheme: dark)').matches);
+      document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+    })();
+  </script>
+  <style>
+    .login-wrap { min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 24px 16px; }
+    .login-box { width: 100%; max-width: 360px; padding: 28px 24px; margin: 0; }
+    .login-brand { text-align: center; margin-bottom: 22px; }
+    .login-brand .logo { font-size: 44px; line-height: 1; }
+    .login-brand h1 { margin: 10px 0 4px; font-size: 1.35rem; }
+    .login-brand p { margin: 0; color: var(--muted); font-size: 13px; }
+    .login-box label { display: block; font-size: 13px; color: var(--muted); margin-bottom: 14px; }
+    .login-box input { display: block; width: 100%; margin-top: 6px; padding: 10px 12px; }
+    .login-err { min-height: 1.4em; margin: -4px 0 10px; color: var(--bad); font-size: 13px; }
+    .shake { animation: shake .3s; }
+    @keyframes shake { 25% { transform: translateX(-6px); } 75% { transform: translateX(6px); } }
+  </style>
+</head>
+<body>
+  <div class="login-wrap">
+    <form class="card login-box" id="loginForm" autocomplete="on" novalidate>
+      <div class="login-brand">
+        <div class="logo">📘</div>
+        <h1>轻松背单词</h1>
+        <p>请登录后继续学习</p>
+      </div>
+      <label>账号
+        <input type="text" id="user" name="username" autocomplete="username" autocapitalize="off" spellcheck="false" required autofocus>
+      </label>
+      <label>密码
+        <input type="password" id="pass" name="password" autocomplete="current-password" required>
+      </label>
+      <div class="login-err" id="err" role="alert"></div>
+      <button type="submit" class="btn primary lg block">登 录</button>
+    </form>
+  </div>
+
+  <noscript>请启用 JavaScript。</noscript>
+  <script>
+    (function () {
+      // 只允许跳回本站的 #/路由，防止 next 参数被用来跳到外部地址
+      var next = new URLSearchParams(location.search).get('next') || '';
+      if (!/^#\//.test(next)) next = '';
+      var target = 'index.html' + next;
+
+      if (Auth.isLoggedIn()) { location.replace(target); return; }
+
+      var form = document.getElementById('loginForm');
+      var user = document.getElementById('user');
+      var pass = document.getElementById('pass');
+      var err = document.getElementById('err');
+
+      form.addEventListener('submit', function (e) {
+        e.preventDefault();
+        if (!user.value.trim() || !pass.value) {
+          err.textContent = '请输入账号和密码';
+          (user.value.trim() ? pass : user).focus();
+          return;
+        }
+        if (Auth.login(user.value, pass.value)) {
+          location.replace(target);
+        } else {
+          err.textContent = '账号或密码错误';
+          pass.value = '';
+          pass.focus();
+          form.classList.remove('shake');
+          void form.offsetWidth;
+          form.classList.add('shake');
+        }
+      });
+      form.addEventListener('input', function () { err.textContent = ''; });
+    })();
+  </script>
+</body>
+</html>
