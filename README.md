@@ -27,10 +27,11 @@
 
 ## 部署到 Nginx
 
-只需要上传这 3 样东西：
+只需要上传这 4 样东西：
 
 ```
 index.html
+login.html
 css/
 js/
 ```
@@ -41,7 +42,7 @@ Nginx 配置示例：
 server {
     listen 80;
     server_name words.example.com;
-    root /usr/share/nginx/html/wordbook;   # 放上面 3 样东西的目录
+    root /usr/share/nginx/html/wordbook;   # 放上面 4 样东西的目录
     index index.html;
 
     gzip on;                               # js/data.js 约 850 KB，开启 gzip 后约 250 KB
@@ -62,7 +63,9 @@ server {
 
 ```
 index.html            页面外壳
+login.html            登录页
 css/style.css         样式（含深色模式、手机适配）
+js/auth.js            登录校验（MD5、登录状态）
 js/data.js            单词数据
 js/util.js            工具：日期、发音、词形变化匹配、拼写对比
 js/store.js           进度存储（localStorage）、间隔复习算法、学习计划、导入合并
@@ -70,6 +73,13 @@ js/components.js      公共组件、单词详情弹窗、全局事件
 js/views/*.js         各个页面
 js/app.js             路由
 ```
+
+## 登录
+
+- 打开 `index.html` 时如果没有登录，会自动跳到 `login.html`；登录成功后回到原来的页面。
+- 账号和密码以 MD5 形式写在 `js/auth.js` 的 `USER_MD5` / `PASS_MD5` 里，要改密码就换成新密码的 MD5（小写）。
+- 登录状态保存在浏览器 localStorage（`wb_auth`），侧边栏底部可以「退出登录」，退出不会影响学习进度。
+- 这是纯前端校验，只能挡住随手访问，不能当作真正的安全措施；需要真正的访问控制请在 Nginx 上配置（例如 `auth_basic`）。
 
 ## 小提示
 
