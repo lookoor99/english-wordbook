@@ -12,12 +12,9 @@
     ['/', 'home'],
     ['/plan', 'plan'],
     ['/unit/:d', 'unit'],
-    ['/learn/:d', 'learn'],
-    ['/review', 'review'],
+    ['/dialogue', 'dialogue'],
+    ['/dialogue/:d', 'dialogue'],
     ['/quiz', 'quiz'],
-    ['/sentence', 'sentence'],
-    ['/sentence/:w', 'sentence'],
-    ['/sentences', 'sentences'],
     ['/words', 'words'],
     ['/words/:filter', 'words'],
     ['/stats', 'stats'],
@@ -74,12 +71,10 @@
     document.getElementById('pageTitle').textContent = title || '轻松背单词';
     document.title = (title ? title + ' · ' : '') + '轻松背单词';
     window.scrollTo(0, 0);
-    updateBadge();
   }
 
-  /** 数据变化后刷新当前页面（学习/测验进行中的页面不刷新，避免打断） */
+  /** 数据变化后刷新当前页面（测验进行中的页面不刷新，避免打断） */
   App.refresh = (fromModal) => {
-    updateBadge();
     if (!current) return;
     const view = App.views[current.view];
     if (view.session) return;
@@ -90,11 +85,6 @@
   };
 
   App.go = (hash) => { if (location.hash === hash) render(); else location.hash = hash; };
-
-  function updateBadge() {
-    const n = store.dueCount();
-    document.getElementById('dueBadge').textContent = n ? (n > 999 ? '999+' : n) : '';
-  }
 
   // ---------------- 主题 ----------------
   App.applyTheme = () => {
@@ -112,7 +102,7 @@
   document.getElementById('menuBtn').addEventListener('click', () => document.body.classList.toggle('menu-open'));
   document.getElementById('backdrop').addEventListener('click', () => document.body.classList.remove('menu-open'));
 
-  // 跨标签页同步：另一个标签页修改了进度，重新读取（学习中的页面不会被打断）
+  // 跨标签页同步：另一个标签页修改了进度，重新读取（测验中的页面不会被打断）
   window.addEventListener('storage', (e) => {
     if (e.key && e.key.startsWith('wordbook.')) { store.reload(); App.applyTheme(); App.refresh(); }
   });
@@ -123,7 +113,9 @@
     if (App.today() !== lastDay) { lastDay = App.today(); App.refresh(); }
   }, 60000);
 
-  store.onChange(App.debounce(updateBadge, 300));
+  // 学习时长：点击、按键算一次操作，离开页面时保存
+  ['click', 'keydown'].forEach((ev) => document.addEventListener(ev, store.tick));
+  document.addEventListener('visibilitychange', () => { if (document.hidden) store.flushTime(); });
 
   window.addEventListener('hashchange', render);
   // 点击指向当前地址的链接（例如“再来一轮”）时也重新渲染
