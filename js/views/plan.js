@@ -31,7 +31,7 @@
           ${App.ui.progress(pr.seen, pr.total, done ? 'ok' : '')}
           <div class="row between tiny" style="margin-top:6px">
             <span class="${late ? 'warn-text' : 'muted'}">${done ? `✅ ${learnedOn} 学完` : isToday ? '👉 今日任务' : date ? `计划 ${date}` : '选学'}</span>
-            <span class="muted">${pr.mastered ? `掌握 ${pr.mastered}` : ''}${pr.err ? ` · <span class="bad-text">错 ${pr.err}</span>` : ''}</span>
+            <span class="muted">${pr.seen && !done ? `已学 ${pr.seen} ` : ''}${pr.err ? `<span class="bad-text">错 ${pr.err}</span>` : ''}</span>
           </div>
         </a>`;
       };
@@ -76,7 +76,7 @@
             ${[['all', '全部'], ['todo', '未学'], ['done', '已学'], ['err', '有错题']].map(([k, v]) => `<button data-f="${k}" class="${filter === k ? 'active' : ''}">${v}</button>`).join('')}
           </div>
           <span class="spacer"></span>
-          <span class="small muted">点击单元查看单词、学习、测试</span>
+          <span class="small muted">点击单元查看单词、对话、测试</span>
         </div>
         ${App.WB.stages.map(stageBlock).join('')}`;
 
