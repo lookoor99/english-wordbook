@@ -23,7 +23,6 @@
               <select id="unitsPerDay">${[1, 2, 3, 4].map((n) => `<option value="${n}" ${+st.unitsPerDay === n ? 'selected' : ''}>${n} 个单元（约 ${Math.round(n * avg)} 词）</option>`).join('')}</select>
             </label>
             <label class="check"><input type="checkbox" id="includeOptional" ${st.includeOptional ? 'checked' : ''}> 把第三阶段“选学词”纳入计划</label>
-            <label>每天最多复习<br><input type="number" id="reviewLimit" min="20" max="1000" step="10" value="${st.reviewLimit}"> 个</label>
           </div>
           <div class="tip-box small mt" id="planPreview"></div>
         </div>
@@ -77,7 +76,7 @@
         el.querySelector('#planPreview').innerHTML = `计划共 <b>${pp.all.length}</b> 个单元、<b>${words}</b> 个词，每天约 <b>${Math.round(words / pp.totalDays)}</b> 个新词，
           需要 <b>${pp.totalDays}</b> 天（约 ${(pp.totalDays / 30).toFixed(1)} 个月），计划在 <b>${pp.planEnd}</b> 完成。
           ${pp.totalDays > 100 ? '超过 3 个月了，可以考虑每天多学一个单元，或者先不学选学词。' : ''}
-          ${+store.settings().unitsPerDay >= 3 ? '<br>⚠️ 每天 3 个单元以上，复习量会很大（后期每天 150+ 个），请确保有足够时间。' : ''}`;
+          ${+store.settings().unitsPerDay >= 3 ? '<br>⚠️ 每天 3 个单元以上，新词会很多，请确保有足够时间。' : ''}`;
       };
       preview();
 
@@ -88,7 +87,6 @@
         if (id === 'startDate' && v) save({ startDate: v });
         else if (id === 'unitsPerDay') save({ unitsPerDay: +v });
         else if (id === 'includeOptional') save({ includeOptional: v });
-        else if (id === 'reviewLimit') save({ reviewLimit: Math.max(20, Math.min(1000, +v || 150)) });
         else if (['accent', 'ttsSource', 'voice'].includes(id)) save({ [id]: v });
         else if (id === 'rate') save({ rate: +v });
         else if (id === 'autoSpeak') save({ autoSpeak: v });
@@ -117,7 +115,7 @@
       });
       el.querySelector('#exportBtn').onclick = () => App.download(`wordbook-progress-${App.today()}.json`, store.exportJson());
       el.querySelector('#resetBtn').onclick = () => {
-        if (!App.confirm('确定清空所有学习进度、造句和统计吗？此操作无法撤销（建议先导出备份）。')) return;
+        if (!App.confirm('确定清空所有学习进度、收藏和统计吗？此操作无法撤销（建议先导出备份）。')) return;
         if (!App.confirm('再确认一次：真的要清空吗？')) return;
         store.resetAll();
         App.toast('已清空');
