@@ -1,11 +1,11 @@
-/* 可复用的 UI 片段 + 全局事件委托（发音、收藏、单词详情） */
+/* 可复用的 UI 片段 + 全局事件委托（发音、收藏、已学、单词详情） */
 (function () {
   'use strict';
   const App = window.App;
   const { esc, store } = App;
 
-  const STATUS_TEXT = { new: '未学', learning: '学习中', mastered: '已掌握' };
-  const STATUS_TAG = { new: '', learning: 'warn', mastered: 'ok' };
+  const STATUS_TEXT = { new: '未学', learned: '已学' };
+  const STATUS_TAG = { new: '', learned: 'ok' };
   App.STATUS_TEXT = STATUS_TEXT;
 
   App.ui = {
@@ -14,6 +14,10 @@
       const s = store.ws(w);
       const on = s && s.star;
       return `<button class="icon-btn ${on ? 'on' : ''}" data-star="${esc(w)}" title="收藏 / 取消收藏">${on ? '★' : '☆'}</button>`;
+    },
+    learnBtn: (w) => {
+      const on = store.isLearned(w);
+      return `<button class="icon-btn learn-btn ${on ? 'on' : ''}" data-learn="${esc(w)}" title="标为已学 / 未学">✓</button>`;
     },
     statusDot: (w) => {
       const st = store.statusOf(w);
@@ -49,7 +53,7 @@
           <div class="ex-en">${App.highlight(wd.en, wd.w)} <button class="icon-btn" style="width:24px;height:24px;font-size:13px" data-speak="${esc(wd.en)}" title="朗读例句">🔈</button></div>
           <div class="ex-zh">${esc(wd.zh)}</div>
         </div>
-        <div class="actions">${App.ui.speakBtn(wd.w)}${App.ui.starBtn(wd.w)}</div>
+        <div class="actions">${App.ui.speakBtn(wd.w)}${App.ui.learnBtn(wd.w)}${App.ui.starBtn(wd.w)}</div>
       </div>`;
     },
 
@@ -64,7 +68,6 @@
     if (!wd) return;
     const g = App.WB.groups[wd.g];
     const s = store.ws(w) || {};
-    const sents = store.sentences(w);
     const html = `
       <div class="row" style="align-items:baseline">
         <h2 style="margin:0;font-size:1.8rem">${esc(wd.w)}</h2>
@@ -83,26 +86,22 @@
       ${App.ui.tipBlock(g)}
       <div class="row mt small">
         ${App.ui.statusTag(w)}
-        ${s.lv ? `<span class="muted">等级 ${s.lv}/${store.MAX_LV} · 下次复习：${App.niceDate(s.due)} · 答对 ${s.ok || 0} 次 / 答错 ${s.bad || 0} 次</span>` : ''}
+        ${s.ok || s.bad ? `<span class="muted">测试答对 ${s.ok || 0} 次 / 答错 ${s.bad || 0} 次</span>` : ''}
       </div>
-      ${sents.length ? `<h3 class="mt">我的造句</h3><ul class="plain">${sents.map((x) => `<li>${App.highlight(x.text, wd.w)} <span class="tiny muted">${x.date}</span></li>`).join('')}</ul>` : ''}
       <div class="row mt">
-        <a class="btn sm" href="#/sentence/${encodeURIComponent(wd.w)}" data-close>💬 用它造句</a>
-        ${store.statusOf(w) === 'mastered'
-          ? `<button class="btn sm" data-act="unmaster">↩️ 重新学习</button>`
-          : `<button class="btn sm ok" data-act="master">✅ 标为已掌握</button>`}
+        ${store.isLearned(w)
+          ? '<button class="btn sm" data-act="unlearn">↩️ 标为未学</button>'
+          : '<button class="btn sm ok" data-act="learn">✅ 标为已学</button>'}
         ${s.err ? `<button class="btn sm" data-act="clearerr">🧹 移出错题本</button>` : ''}
-        ${s.lv ? `<button class="btn sm ghost" data-act="reset">重置进度</button>` : ''}
       </div>`;
     App.modal(html, (body) => {
       body.addEventListener('click', (e) => {
         const act = e.target.closest('[data-act]');
         if (!act) return;
         const a = act.dataset.act;
-        if (a === 'master') store.setMastered(w, true);
-        if (a === 'unmaster') store.setMastered(w, false);
+        if (a === 'learn') store.setLearned(w, true);
+        if (a === 'unlearn') store.setLearned(w, false);
         if (a === 'clearerr') store.clearErr(w);
-        if (a === 'reset') { if (!App.confirm('确定重置这个单词的学习进度？')) return; store.resetWord(w); }
         App.showWord(w);
         App.refresh && App.refresh(true);
       });
@@ -123,6 +122,16 @@
       const on = store.toggleStar(st.dataset.star);
       App.$$(`[data-star="${CSS.escape(st.dataset.star)}"]`).forEach((b) => { b.classList.toggle('on', on); b.textContent = on ? '★' : '☆'; });
       App.toast(on ? '⭐ 已加入收藏' : '已取消收藏', 1200);
+      return;
+    }
+    const ln = e.target.closest('[data-learn]');
+    if (ln) {
+      e.preventDefault(); e.stopPropagation();
+      const w = ln.dataset.learn;
+      const on = !store.isLearned(w);
+      store.setLearned(w, on);
+      App.toast(on ? `✅ ${w}：已学` : `${w}：改为未学`, 1200);
+      App.refresh(true);
       return;
     }
     const dt = e.target.closest('[data-detail]');
