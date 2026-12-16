@@ -20,11 +20,7 @@
       const st = store.settings();
       const p = store.plan();
       const t = store.totals();
-      const due = store.dueCount();
-      const dueToday = Math.min(due, st.reviewLimit);
       const h = store.state.history[App.today()] || {};
-      const reviewedToday = h.review || 0;
-      const sentToday = h.sent || 0;
       const streak = store.streak();
       const minutes = Math.round((h.sec || 0) / 60);
 
@@ -40,8 +36,8 @@
             <div class="mt" style="margin-top:6px">${ui.progress(pr.seen, pr.total, done ? 'ok' : '')}</div>
           </div>
           <div class="row" style="flex-wrap:nowrap">
-            <a class="btn sm" href="#/unit/${d}">浏览</a>
-            <a class="btn sm ${done ? '' : 'primary'}" href="#/learn/${d}">${done ? '再学' : '开始学'}</a>
+            <a class="btn sm ${done ? '' : 'primary'}" href="#/unit/${d}">${done ? '再看看' : '开始学'}</a>
+            <a class="btn sm" href="#/dialogue/${d}">🎭 对话</a>
           </div>
         </div>`;
       };
@@ -71,29 +67,13 @@
         <div class="grid grid-2">
           <div class="card">
             <div class="card-title">📋 今日任务 <span class="spacer"></span><a class="small" href="#/guide">怎么学？</a></div>
-            <div class="task ${due === 0 && reviewedToday > 0 ? 'done' : ''}">
-              <div class="t-icon">🔁</div>
-              <div class="t-body">
-                <div class="t-title">① 先复习</div>
-                <div class="small muted">${due ? `有 <b class="bad-text">${due}</b> 个单词到期${due > st.reviewLimit ? `（今天先复习 ${dueToday} 个）` : ''}` : reviewedToday ? `今天已复习 ${reviewedToday} 个` : '今天没有要复习的单词'}</div>
-              </div>
-              ${due ? '<a class="btn sm primary" href="#/review">开始复习</a>' : ''}
-            </div>
-            <div class="small muted" style="margin:10px 0 0">② 再学新单元（每天 ${p.per} 个）</div>
+            <div class="small muted">① 学新单元（每天 ${p.per} 个）：看单词 → 练对话 → 标为已学</div>
             ${p.todayUnits.map(unitTask).join('') || '<div class="empty">🎉 计划内的单元全部学完了！</div>'}
-            ${allUnitsDone && next ? `<div class="row mt"><span class="small muted">今天的新单元学完了，状态好可以继续：</span><a class="btn sm" href="#/learn/${next}">学第 ${next} 单元</a></div>` : ''}
-            <div class="task ${sentToday >= 4 ? 'done' : ''}">
-              <div class="t-icon">💬</div>
-              <div class="t-body">
-                <div class="t-title">③ 造句练习</div>
-                <div class="small muted">用今天学的词写 4 个句子（今天已写 ${sentToday} 句）</div>
-              </div>
-              <a class="btn sm" href="#/sentence?src=today">去造句</a>
-            </div>
+            ${allUnitsDone && next ? `<div class="row mt"><span class="small muted">今天的新单元学完了，状态好可以继续：</span><a class="btn sm" href="#/unit/${next}">学第 ${next} 单元</a></div>` : ''}
             <div class="task">
               <div class="t-icon">✍️</div>
               <div class="t-body">
-                <div class="t-title">④ 小测验</div>
+                <div class="t-title">② 小测验</div>
                 <div class="small muted">拼写 + 听写，检验今天学的单词</div>
               </div>
               <a class="btn sm" href="#/quiz?scope=today&type=mix">测一测</a>
@@ -102,8 +82,8 @@
 
           <div>
             <div class="grid grid-2">
-              <div class="card stat"><div class="num">${t.learning}</div><div class="label">🟠 学习中</div></div>
-              <div class="card stat"><div class="num ok-text">${t.mastered}</div><div class="label">🟢 已掌握</div></div>
+              <a class="card stat" href="#/words/learned" style="color:inherit;text-decoration:none"><div class="num ok-text">${t.seen}</div><div class="label">🟢 已学</div></a>
+              <a class="card stat" href="#/words/new" style="color:inherit;text-decoration:none"><div class="num">${t.total - t.seen}</div><div class="label">⚪ 未学</div></a>
               <a class="card stat" href="#/words/star" style="color:inherit;text-decoration:none"><div class="num" style="color:var(--star)">${t.star}</div><div class="label">⭐ 收藏</div></a>
               <a class="card stat" href="#/words/err" style="color:inherit;text-decoration:none"><div class="num bad-text">${t.err}</div><div class="label">❌ 错题本</div></a>
             </div>
@@ -111,14 +91,12 @@
               <div class="card-title">🎯 三个阶段</div>
               ${App.WB.stages.map((s) => {
                 const ids = App.WORDS.filter((w) => w.s === s.id);
-                const seen = ids.filter((w) => store.statusOf(w.w) !== 'new').length;
-                const mastered = ids.filter((w) => store.statusOf(w.w) === 'mastered').length;
+                const seen = ids.filter((w) => store.isLearned(w.w)).length;
                 return `<div class="mb">
-                  <div class="row between small"><b>${esc(s.name)}${s.id === 3 && !st.includeOptional ? ' <span class="tag">计划外·选学</span>' : ''}</b><span class="muted">已学 ${seen} · 掌握 ${mastered} / ${ids.length}</span></div>
-                  <div class="progress" style="margin-top:4px"><span class="ok" style="width:${App.pct(mastered, ids.length)}%"></span><span style="width:${App.pct(seen - mastered, ids.length)}%"></span></div>
+                  <div class="row between small"><b>${esc(s.name)}${s.id === 3 && !st.includeOptional ? ' <span class="tag">计划外·选学</span>' : ''}</b><span class="muted">已学 ${seen} / ${ids.length}</span></div>
+                  <div style="margin-top:4px">${ui.progress(seen, ids.length, 'ok')}</div>
                 </div>`;
               }).join('')}
-              <div class="small muted">绿色 = 已掌握（复习间隔 ≥ 30 天），蓝色 = 学习中</div>
             </div>
             <div class="card">
               <div class="card-title">🔎 快速查词</div>
