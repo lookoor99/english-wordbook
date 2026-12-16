@@ -25,7 +25,7 @@
           <div class="row between">
             <div>
               <h1 style="margin:0">📅 第 ${d} 单元 <span class="tag primary">${esc(stage.name)}</span> ${done ? '<span class="tag ok">已学完</span>' : ''}</h1>
-              <div class="muted small" style="margin-top:4px">${day.n} 个单词 · ${day.groups.length} 个场景 · 已学 ${pr.seen} · 掌握 ${pr.mastered}${pr.err ? ` · <span class="bad-text">错题 ${pr.err}</span>` : ''}</div>
+              <div class="muted small" style="margin-top:4px">${day.n} 个单词 · ${day.groups.length} 个场景 · 已学 ${pr.seen}${pr.err ? ` · <span class="bad-text">错题 ${pr.err}</span>` : ''}</div>
             </div>
             <div class="row">
               ${prev ? `<a class="btn sm" href="#/unit/${prev}">← 上一单元</a>` : ''}
@@ -33,14 +33,12 @@
             </div>
           </div>
           <div class="row mt">
-            <a class="btn primary" href="#/learn/${d}">🃏 卡片学习</a>
+            <a class="btn primary" href="#/dialogue/${d}">🎭 情景对话</a>
             <a class="btn" href="#/quiz?scope=unit&unit=${d}&type=en2zh">🅰️ 看英选中</a>
             <a class="btn" href="#/quiz?scope=unit&unit=${d}&type=spell">⌨️ 看中写英</a>
             <a class="btn" href="#/quiz?scope=unit&unit=${d}&type=listen">🎧 听写</a>
-            <a class="btn" href="#/quiz?scope=unit&unit=${d}&type=cloze">📝 例句填空</a>
-            <a class="btn" href="#/sentence?src=unit&unit=${d}">💬 造句</a>
             <span class="spacer"></span>
-            <button class="btn ${done ? '' : 'ok'}" id="markUnit">${done ? '↩️ 标为未学' : '✅ 标为已学'}</button>
+            <button class="btn ${done ? '' : 'ok'}" id="markUnit">${done ? '↩️ 标为未学' : '✅ 全部标为已学'}</button>
           </div>
         </div>
 
@@ -52,7 +50,7 @@
             </div>
             <button class="btn sm" id="playAll">▶️ 连读本单元</button>
             <span class="spacer"></span>
-            <span class="tiny muted">点模糊处揭开 · 点单词看详情 · ☆ 收藏</span>
+            <span class="tiny muted">点模糊处揭开 · 点单词看详情 · ✓ 已学 · ☆ 收藏</span>
           </div>
           ${day.groups.map((gid) => {
             const g = App.WB.groups[gid];
@@ -75,16 +73,9 @@
         App.refresh(true);
       });
       el.querySelector('#markUnit').addEventListener('click', () => {
-        if (done) {
-          if (!App.confirm('标为未学？（单词的复习进度会保留）')) return;
-          store.markUnit(d, false);
-        } else {
-          if (pr.seen < pr.total && !App.confirm(`这个单元还有 ${pr.total - pr.seen} 个单词没学过。\n标为已学后，这些词会从明天开始进入复习。确定吗？`)) return;
-          // 没学过的词加入复习队列
-          day.wordIds.forEach((id) => { const w = App.WORDS[id].w; if (store.statusOf(w) === 'new') store.grade(w, 'hard', { noReviewCount: true }); });
-          store.markUnit(d, true);
-          App.toast('✅ 已标为学完，明天开始复习');
-        }
+        if (done && !App.confirm(`标为未学？本单元 ${pr.total} 个单词都会变回未学（收藏和错题不受影响）。`)) return;
+        store.markUnit(d, !done);
+        App.toast(done ? '已改为未学' : `✅ 第 ${d} 单元已学完`);
         App.refresh(true);
       });
 
