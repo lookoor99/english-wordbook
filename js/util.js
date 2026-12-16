@@ -112,6 +112,10 @@
       const u = new SpeechSynthesisUtterance(text);
       u.lang = accent;
       u.rate = rate;
+      if (opts && opts.pitch) u.pitch = opts.pitch;
+      if (opts && opts.onend) u.onend = opts.onend;
+      if (opts && opts.onerror) u.onerror = opts.onerror;
+      App._utter = u; // 保留引用，避免部分浏览器提前回收导致 onend 不触发
       const v = enVoices.find((x) => x.name === st.voice)
         || enVoices.find((x) => x.lang.replace('_', '-') === accent && /natural|online|google|samantha|aria|jenny/i.test(x.name))
         || enVoices.find((x) => x.lang.replace('_', '-') === accent)
@@ -122,14 +126,24 @@
       // 在线发音（有道），仅发送要朗读的英文文本
       audio.src = `https://dict.youdao.com/dictvoice?audio=${encodeURIComponent(text)}&type=${accent === 'en-GB' ? 1 : 2}`;
       audio.playbackRate = Math.max(0.5, Math.min(rate, 1.5));
-      audio.play().catch(() => App.toast('发音失败：浏览器没有英文语音，且无法访问在线发音'));
+      audio.onended = (opts && opts.onend) || null;
+      audio.play().catch((e) => {
+        if (e && e.name === 'AbortError') return; // 被下一次朗读或停止打断，不算失败
+        App.toast('发音失败：浏览器没有英文语音，且无法访问在线发音');
+        if (opts && opts.onerror) opts.onerror();
+      });
     }
+  };
+  App.stopSpeak = () => {
+    if (window.speechSynthesis) speechSynthesis.cancel();
+    audio.onended = null;
+    audio.pause();
   };
 
   // ---------------- 文本处理 ----------------
   App.norm = (s) => String(s || '').trim().toLowerCase().replace(/[’‘`]/g, "'").replace(/\s+/g, ' ');
 
-  /** 生成一个单词常见的变形（复数、过去式、进行时、比较级等），用于例句挖空、造句检查 */
+  /** 生成一个单词常见的变形（复数、过去式、进行时、比较级等），用于在例句和对话里找单词 */
   App.wordForms = (word) => {
     const w = App.norm(word);
     const forms = new Set([w]);
@@ -157,7 +171,7 @@
     return forms;
   };
 
-  // 常见不规则变化（例句和造句中常用到）
+  // 常见不规则变化（例句和对话中常用到）
   App.IRREGULAR = {
     be: ['am', 'is', 'are', 'was', 'were', 'been', 'being'], have: ['has', 'had', 'having'], do: ['does', 'did', 'done', 'doing'],
     go: ['goes', 'went', 'gone'], come: ['came'], get: ['got', 'gotten', 'getting'], give: ['gave', 'given'], take: ['took', 'taken'],
