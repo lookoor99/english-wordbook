@@ -181,6 +181,8 @@ button, input, select, textarea { font: inherit; color: inherit; }
 }
 .icon-btn:hover { background: var(--panel-2); }
 .icon-btn.on { color: var(--star); }
+.icon-btn.learn-btn { color: var(--muted); }
+.icon-btn.learn-btn.on { color: var(--ok); font-weight: 700; }
 
 .badge {
   display: inline-block; min-width: 20px; padding: 0 6px; border-radius: 999px;
@@ -262,8 +264,7 @@ table.tbl { width: 100%; border-collapse: collapse; }
   .word-list .w-item .actions { grid-row: 1; grid-column: 3; }
 }
 .status-dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: var(--line); margin-top: 8px; }
-.status-dot.learning { background: var(--warn); }
-.status-dot.mastered { background: var(--ok); }
+.status-dot.learned { background: var(--ok); }
 .status-dot.err { background: var(--bad); }
 
 /* ============ 单元网格 ============ */
@@ -278,20 +279,8 @@ table.tbl { width: 100%; border-collapse: collapse; }
 .unit-card.done { border-left: 4px solid var(--ok); }
 .unit-card.today { border-left: 4px solid var(--primary); background: var(--primary-soft); }
 
-/* ============ 闪卡 ============ */
+/* ============ 测验页外框、快捷键 ============ */
 .study-wrap { max-width: 680px; margin: 0 auto; }
-.flash {
-  background: var(--panel); border: 1px solid var(--line); border-radius: 18px; box-shadow: var(--shadow);
-  min-height: 330px; padding: 28px 24px; text-align: center;
-  display: flex; flex-direction: column; justify-content: center; gap: 10px;
-}
-.flash .f-word { font-size: 2.4rem; font-weight: 800; letter-spacing: .5px; word-break: break-word; }
-.flash .f-mean { font-size: 1.35rem; font-weight: 600; }
-.flash .f-ex { text-align: left; background: var(--panel-2); border-radius: 12px; padding: 12px 14px; margin-top: 6px; }
-.flash .f-hint { color: var(--muted); font-size: 13px; }
-.grade-bar { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-top: 16px; }
-.grade-bar .btn { flex-direction: column; gap: 0; padding: 10px 4px; }
-.grade-bar .btn small { font-size: 11px; opacity: .8; }
 .kbd { display: inline-block; font-family: var(--mono); font-size: 11px; padding: 0 5px; border: 1px solid var(--line); border-radius: 4px; background: var(--panel-2); color: var(--muted); }
 .study-top { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; }
 .study-top .progress { flex: 1; }
@@ -300,8 +289,6 @@ table.tbl { width: 100%; border-collapse: collapse; }
 .q-prompt { font-size: 1.9rem; font-weight: 700; text-align: center; margin: 8px 0; word-break: break-word; }
 .q-prompt.zh { font-size: 1.5rem; }
 .q-sub { text-align: center; color: var(--muted); }
-.q-sentence { font-size: 1.15rem; text-align: center; margin: 10px 0; line-height: 1.8; }
-.q-sentence .blank { display: inline-block; min-width: 80px; border-bottom: 2px solid var(--primary); margin: 0 4px; }
 .options { display: grid; gap: 10px; margin-top: 16px; }
 .option {
   text-align: left; padding: 12px 14px; border-radius: 12px; border: 1px solid var(--line);
@@ -321,11 +308,26 @@ table.tbl { width: 100%; border-collapse: collapse; }
 .diff ins { background: var(--ok-soft); color: var(--ok); text-decoration: none; }
 .diff del { background: var(--bad-soft); color: var(--bad); }
 
-/* ============ 造句 ============ */
-.check-list { list-style: none; padding: 0; margin: 10px 0; }
-.check-list li { padding: 3px 0; }
-.sentence-item { border-bottom: 1px solid var(--line); padding: 10px 0; }
-.sentence-item:last-child { border-bottom: none; }
+/* ============ 情景对话 ============ */
+.dlg-line { max-width: 82%; margin-bottom: 14px; }
+.dlg-line.r1 { margin-left: auto; }
+.dlg-name { font-size: 12px; color: var(--muted); margin: 0 6px 2px; }
+.dlg-line.r1 .dlg-name { text-align: right; }
+.dlg-bubble { background: var(--panel-2); border-radius: 14px; padding: 10px 14px; border: 2px solid transparent; }
+.dlg-line.r1 .dlg-bubble { background: var(--primary-soft); }
+.dlg-line.now .dlg-bubble { border-color: var(--primary); }
+.dlg-en { font-size: 1.05rem; }
+.dlg-act { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 22px 0 12px; padding-bottom: 6px; border-bottom: 1px dashed var(--line); font-weight: 600; }
+.dlg-act:first-child { margin-top: 0; }
+.dlg-speak { width: 24px; height: 24px; font-size: 13px; vertical-align: middle; }
+.dw { font-weight: 600; cursor: pointer; }
+.dw:hover { color: var(--primary); }
+.phrase { border-bottom: 2px solid #8a5cf6; padding-bottom: 1px; }
+.pattern { padding: 10px 0; border-bottom: 1px solid var(--line); }
+.pattern:last-of-type { border-bottom: none; }
+.pattern-p { color: #8a5cf6; }
+[data-theme="dark"] .phrase { border-color: #b79cff; }
+[data-theme="dark"] .pattern-p { color: #b79cff; }
 
 /* ============ 统计 ============ */
 .heatmap { display: grid; grid-template-rows: repeat(7, 13px); grid-auto-flow: column; grid-auto-columns: 13px; gap: 3px; overflow-x: auto; padding-bottom: 4px; }
