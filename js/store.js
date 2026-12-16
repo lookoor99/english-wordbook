@@ -1,41 +1,32 @@
-/* 学习进度存储（浏览器 localStorage）+ 间隔复习（SRS）+ 学习计划 */
+/* 学习进度存储（浏览器 localStorage）+ 学习计划 */
 (function () {
   'use strict';
   const App = window.App;
   const KEY = 'wordbook.progress.v1';
 
-  /**
-   * 复习间隔（天）。等级 1 = 刚学会，第 1、2、4、7、15 天复习（与单词本建议一致），
-   * 之后 30、60、120 天巩固。等级 >= MASTER_LV 视为“已掌握”。
-   */
-  const INTERVALS = [0, 1, 2, 4, 7, 15, 30, 60, 120];
-  const MAX_LV = INTERVALS.length - 1;
-  const MASTER_LV = 6;
-
   const DEFAULT_SETTINGS = {
     startDate: App.today(),
     unitsPerDay: 2,          // 每天新学几个单元（原单词本的“天”）
     includeOptional: false,  // 计划是否包含第三阶段“选学词”
-    reviewLimit: 150,        // 每天最多复习多少个
     accent: 'en-US',
     rate: 0.9,
     ttsSource: 'auto',       // auto | browser | online
     voice: '',
-    autoSpeak: true,         // 卡片出现时自动朗读
+    autoSpeak: true,         // 单词出现时自动朗读
     theme: 'auto',
     quizCount: 20,
   };
 
   const emptyState = () => ({
     v: 1,
-    words: {},        // word -> {lv, due, ok, bad, err, star, first, last, t}
+    words: {},        // word -> {learned: 学会的日期, ok, bad, err, star, t}
     units: {},        // day -> {learned: date, t}
-    sentences: [],    // {id, w, text, date, t, del}
-    history: {},      // date -> {learn, review, quiz, right, wrong, sent, sec}
+    history: {},      // date -> {learn, quiz, right, wrong, sec}（旧数据里还可能有 review、sent）
     settings: Object.assign({}, DEFAULT_SETTINGS, { t: 0 }),
     updatedAt: 0,
   });
 
+  let timeDirty = false; // 有还没写入 localStorage 的学习时长
   let state = load();
   const listeners = new Set();
 
@@ -48,16 +39,27 @@
         localStorage.setItem(KEY, JSON.stringify(fresh));
         return fresh;
       }
-      const s = JSON.parse(raw);
-      const base = emptyState();
-      return Object.assign(base, s, { settings: Object.assign({}, DEFAULT_SETTINGS, s.settings || {}) });
+      return normalize(JSON.parse(raw));
     } catch (e) {
       console.error('读取进度失败', e);
       return emptyState();
     }
   }
 
+  /** 补全缺少的字段，并把旧版数据（复习等级 lv / 到期日 due）转换成“已学”状态 */
+  function normalize(data) {
+    const s = Object.assign(emptyState(), data, { settings: Object.assign({}, DEFAULT_SETTINGS, data.settings) });
+    delete s.settings.reviewLimit;
+    for (const w in s.words) {
+      const x = s.words[w];
+      if (x.lv && !x.learned) x.learned = x.first || x.last || App.today();
+      delete x.lv; delete x.due; delete x.first; delete x.last;
+    }
+    return s;
+  }
+
   function persist() {
+    timeDirty = false;
     state.updatedAt = Date.now();
     try {
       localStorage.setItem(KEY, JSON.stringify(state));
@@ -69,81 +71,62 @@
 
   // ---------------- 单词状态 ----------------
   const ws = (w) => state.words[w];
-  const statusOf = (w) => {
-    const s = state.words[w];
-    if (!s || !s.lv) return 'new';
-    return s.lv >= MASTER_LV ? 'mastered' : 'learning';
-  };
+  const isLearned = (w) => !!(state.words[w] && state.words[w].learned);
+  const statusOf = (w) => (isLearned(w) ? 'learned' : 'new');
 
   function hist(field, n) {
     const d = App.today();
     const h = state.history[d] || (state.history[d] = {});
-    h[field] = (h[field] || 0) + (n == null ? 1 : n);
+    h[field] = Math.max(0, (h[field] || 0) + (n == null ? 1 : n));
   }
 
   // 记录学习时长：两次操作间隔不超过 90 秒才算有效时间
   let lastAct = 0;
   function tick() {
     const now = Date.now();
-    if (lastAct && now - lastAct < 90000) hist('sec', Math.round((now - lastAct) / 1000));
+    const sec = Math.round((now - lastAct) / 1000);
+    if (lastAct && sec < 1) return;
+    if (lastAct && sec < 90) { hist('sec', sec); timeDirty = true; }
     lastAct = now;
   }
+  const flushTime = () => { if (timeDirty) persist(); };
 
-  /**
-   * 闪卡评分
-   * again 不认识 / hard 模糊 / good 认识 / easy 太简单
-   */
-  function grade(w, g, opts) {
-    tick();
+  /** 修改一个单词的已学状态（不保存，由调用方 persist） */
+  function putLearned(w, yes) {
+    if (isLearned(w) === !!yes) return;
     const today = App.today();
-    const s = state.words[w] || {};
-    const isNew = !s.lv;
-    let lv = s.lv || 0;
-    if (g === 'again') {
-      lv = 1; s.bad = (s.bad || 0) + 1; s.err = (s.err || 0) + 1;
-    } else if (g === 'hard') {
-      lv = Math.max(1, lv - (isNew ? 0 : 1)); if (isNew) lv = 1;
-    } else if (g === 'good') {
-      // 还没到复习日期就再次“认识”（例如重学一遍单元），不升级，避免过早算作掌握
-      const early = !isNew && s.due && s.due > today;
-      lv = isNew ? 1 : early ? lv : Math.min(MAX_LV, lv + 1); s.ok = (s.ok || 0) + 1;
-      if (s.err) s.err = Math.max(0, s.err - 1);
-    } else if (g === 'easy') {
-      lv = Math.min(MAX_LV, Math.max(MASTER_LV, lv + 2)); s.ok = (s.ok || 0) + 1; s.err = 0;
-    }
-    const keepDue = g === 'good' && !isNew && s.due && s.due > today;
-    s.lv = lv;
-    if (!keepDue) s.due = App.addDays(today, INTERVALS[lv] || 1);
-    if (!s.first) s.first = today;
-    s.last = today;
+    const s = state.words[w] || (state.words[w] = {});
+    if (yes) { s.learned = today; hist('learn'); }
+    else { if (s.learned === today) hist('learn', -1); s.learned = ''; }
     s.t = Date.now();
-    state.words[w] = s;
-    if (isNew) hist('learn'); else if (!(opts && opts.noReviewCount)) hist('review');
+  }
+  /** 单元里的单词全部已学 = 单元已学 */
+  function syncUnit(d) {
+    const all = App.DAY_MAP[d].wordIds.every((id) => isLearned(App.WORDS[id].w));
+    if (all !== unitLearned(d)) state.units[d] = { learned: all ? App.today() : '', t: Date.now() };
+  }
+  function setLearned(w, yes) {
+    putLearned(w, yes);
+    syncUnit(App.BY_WORD[w].d);
     persist();
   }
 
-  /** 测验结果（选择/拼写/填空）写回 SRS */
+  /** 测验结果：答对算已学；答错进错题本，不改变已学状态 */
   function quizResult(w, right) {
     tick();
-    const today = App.today();
-    const s = state.words[w] || {};
+    const s = state.words[w] || (state.words[w] = {});
     hist('quiz');
     hist(right ? 'right' : 'wrong');
     if (right) {
       s.ok = (s.ok || 0) + 1;
-      if (s.err) s.err = Math.max(0, s.err - 1);
-      if (!s.lv) { s.lv = 1; s.due = App.addDays(today, 1); s.first = s.first || today; }
-      else if (s.due && s.due <= today) { s.lv = Math.min(MAX_LV, s.lv + 1); s.due = App.addDays(today, INTERVALS[s.lv]); }
+      if (s.err) s.err--;
+      putLearned(w, true);
+      syncUnit(App.BY_WORD[w].d);
     } else {
       s.bad = (s.bad || 0) + 1;
       s.err = (s.err || 0) + 1;
-      s.lv = 1;
-      s.due = App.addDays(today, 1);
-      s.first = s.first || today;
     }
-    s.last = today;
     s.t = Date.now();
-    state.words[w] = s;
     persist();
   }
 
@@ -155,76 +138,28 @@
     persist();
     return !!s.star;
   }
-  function setMastered(w, yes) {
-    const s = state.words[w] || {};
-    const today = App.today();
-    if (yes) { s.lv = MASTER_LV; s.due = App.addDays(today, INTERVALS[MASTER_LV]); s.err = 0; s.first = s.first || today; }
-    else { s.lv = 1; s.due = App.addDays(today, 1); s.first = s.first || today; }
-    s.t = Date.now();
-    state.words[w] = s;
-    persist();
-  }
   function clearErr(w) {
     const s = state.words[w];
     if (!s) return;
     s.err = 0; s.t = Date.now();
     persist();
   }
-  function resetWord(w) {
-    const s = state.words[w];
-    if (!s) return;
-    state.words[w] = { star: s.star || 0, t: Date.now() };
-    persist();
-  }
-
-  /** 今天到期需要复习的单词（最早到期的在前） */
-  function dueWords(limit) {
-    const today = App.today();
-    const list = [];
-    for (const w in state.words) {
-      const s = state.words[w];
-      if (s.lv && s.due && s.due <= today && App.BY_WORD[w]) list.push(w);
-    }
-    list.sort((a, b) => (state.words[a].due < state.words[b].due ? -1 : state.words[a].due > state.words[b].due ? 1 : state.words[a].lv - state.words[b].lv));
-    return limit ? list.slice(0, limit) : list;
-  }
-  function dueCount() {
-    const today = App.today();
-    let n = 0;
-    for (const w in state.words) { const s = state.words[w]; if (s.lv && s.due && s.due <= today && App.BY_WORD[w]) n++; }
-    return n;
-  }
-  /** 未来 n 天每天到期数量（复习负担预测） */
-  function forecast(n) {
-    const today = App.today();
-    const out = new Array(n).fill(0);
-    for (const w in state.words) {
-      const s = state.words[w];
-      if (!s.lv || !s.due) continue;
-      const k = Math.max(0, App.diffDays(today, s.due));
-      if (k < n) out[k]++;
-    }
-    return out;
-  }
-
   // ---------------- 单元 ----------------
   function unitLearned(d) { return !!(state.units[d] && state.units[d].learned); }
   function markUnit(d, learned) {
-    if (learned) state.units[d] = { learned: App.today(), t: Date.now() };
-    else state.units[d] = { learned: '', t: Date.now() };
+    App.DAY_MAP[d].wordIds.forEach((id) => putLearned(App.WORDS[id].w, learned));
+    syncUnit(d);
     persist();
   }
   function unitProgress(d) {
     const day = App.DAY_MAP[d];
-    let seen = 0, mastered = 0, err = 0;
+    let seen = 0, err = 0;
     for (const id of day.wordIds) {
-      const st = statusOf(App.WORDS[id].w);
-      if (st !== 'new') seen++;
-      if (st === 'mastered') mastered++;
-      const s = state.words[App.WORDS[id].w];
-      if (s && s.err) err++;
+      const w = App.WORDS[id].w;
+      if (isLearned(w)) seen++;
+      if (state.words[w] && state.words[w].err) err++;
     }
-    return { total: day.wordIds.length, seen, mastered, err };
+    return { total: day.wordIds.length, seen, err };
   }
 
   // ---------------- 学习计划 ----------------
@@ -262,43 +197,26 @@
 
   // ---------------- 统计 ----------------
   function totals() {
-    let learning = 0, mastered = 0, star = 0, err = 0;
+    let seen = 0, star = 0, err = 0;
     for (const w in state.words) {
       if (!App.BY_WORD[w]) continue;
       const s = state.words[w];
-      if (s.lv) { if (s.lv >= MASTER_LV) mastered++; else learning++; }
+      if (s.learned) seen++;
       if (s.star) star++;
       if (s.err) err++;
     }
-    return { learning, mastered, seen: learning + mastered, star, err, total: App.WORDS.length };
+    return { seen, star, err, total: App.WORDS.length };
   }
+  /** 某天的练习次数（旧数据里的复习、造句也算，避免以前的打卡记录消失） */
+  const activity = (d) => { const h = state.history[d] || {}; return (h.learn || 0) + (h.quiz || 0) + (h.review || 0) + (h.sent || 0); };
   function streak() {
     let n = 0;
     let d = App.today();
-    const active = (x) => { const h = state.history[x]; return h && ((h.learn || 0) + (h.review || 0) + (h.quiz || 0) + (h.sent || 0)) > 0; };
+    const active = (x) => activity(x) > 0;
     if (!active(d)) d = App.addDays(d, -1);
     while (active(d)) { n++; d = App.addDays(d, -1); }
     return n;
   }
-
-  // ---------------- 造句 ----------------
-  function addSentence(w, text) {
-    const item = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), w, text, date: App.today(), t: Date.now() };
-    state.sentences.push(item);
-    hist('sent');
-    tick();
-    persist();
-    return item;
-  }
-  function updateSentence(id, text) {
-    const s = state.sentences.find((x) => x.id === id);
-    if (s) { s.text = text; s.t = Date.now(); persist(); }
-  }
-  function deleteSentence(id) {
-    const s = state.sentences.find((x) => x.id === id);
-    if (s) { s.del = 1; s.text = ''; s.t = Date.now(); persist(); }
-  }
-  const sentences = (w) => state.sentences.filter((s) => !s.del && (!w || s.w === w));
 
   // ---------------- 设置 ----------------
   const settings = () => state.settings;
@@ -309,15 +227,16 @@
 
   // ---------------- 导入导出与合并 ----------------
   /** 合并两份进度（导入“合并”时使用，例如把手机上导出的进度合并到电脑上）：
-   *  逐个单词/单元/句子按修改时间取较新的，历史记录取较大值 */
+   *  逐个单词/单元按修改时间取较新的，历史记录取较大值 */
   function merge(a, b) {
     const out = emptyState();
     const pickNewer = (x, y) => (!x ? y : !y ? x : (y.t || 0) > (x.t || 0) ? y : x);
     for (const k of new Set([...Object.keys(a.words || {}), ...Object.keys(b.words || {})])) out.words[k] = pickNewer(a.words[k], b.words[k]);
     for (const k of new Set([...Object.keys(a.units || {}), ...Object.keys(b.units || {})])) out.units[k] = pickNewer(a.units[k], b.units[k]);
+    // 旧版“造句”功能留下的句子：页面已不再显示，但随备份一起保留，不丢用户写过的内容
     const sm = {};
     [...(a.sentences || []), ...(b.sentences || [])].forEach((s) => { sm[s.id] = pickNewer(sm[s.id], s); });
-    out.sentences = Object.values(sm).sort((x, y) => (x.id < y.id ? -1 : 1));
+    if (Object.keys(sm).length) out.sentences = Object.values(sm);
     for (const d of new Set([...Object.keys(a.history || {}), ...Object.keys(b.history || {})])) {
       const x = (a.history || {})[d] || {}, y = (b.history || {})[d] || {};
       const h = {};
@@ -331,9 +250,9 @@
   function exportJson() { return JSON.stringify(state); }
   function importJson(text, mode) {
     const data = JSON.parse(text);
-    if (!data || typeof data !== 'object' || !data.words) throw new Error('不是有效的进度文件');
-    state = mode === 'replace' ? Object.assign(emptyState(), data) : merge(state, data);
-    state.settings = Object.assign({}, DEFAULT_SETTINGS, state.settings);
+    if (!data || !data.words || typeof data.words !== 'object') throw new Error('不是有效的进度文件');
+    const next = normalize(data);
+    state = mode === 'replace' ? next : merge(state, next);
     persist();
   }
   function resetAll() {
@@ -344,13 +263,11 @@
   }
 
   App.store = {
-    INTERVALS, MASTER_LV, MAX_LV, DEFAULT_SETTINGS,
+    DEFAULT_SETTINGS,
     get state() { return state; },
-    ws, statusOf, grade, quizResult, toggleStar, setMastered, clearErr, resetWord,
-    dueWords, dueCount, forecast,
+    ws, isLearned, statusOf, setLearned, quizResult, toggleStar, clearErr, tick, flushTime,
     unitLearned, markUnit, unitProgress, plan, planDays,
-    totals, streak,
-    addSentence, updateSentence, deleteSentence, sentences,
+    totals, activity, streak,
     settings, setSettings,
     exportJson, importJson, resetAll, merge,
     reload: () => { state = load(); },
