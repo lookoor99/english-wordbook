@@ -1,4 +1,4 @@
-/* 词库：搜索、筛选、标记（收藏 / 错题 / 已掌握） */
+/* 词库：搜索、筛选、标记（收藏 / 错题 / 已学） */
 (function () {
   'use strict';
   const App = window.App;
@@ -6,8 +6,8 @@
   App.views = App.views || {};
 
   const FILTERS = [
-    ['all', '全部'], ['new', '未学'], ['learning', '🟠 学习中'], ['mastered', '🟢 已掌握'],
-    ['star', '⭐ 收藏'], ['err', '❌ 错题本'], ['due', '🔁 今天到期'], ['fresh', '✨ 新补充'],
+    ['all', '全部'], ['new', '未学'], ['learned', '🟢 已学'],
+    ['star', '⭐ 收藏'], ['err', '❌ 错题本'], ['fresh', '✨ 新补充'],
   ];
   const PAGE = 50;
   const ui_state = { stage: '', cat: '', page: 0, mask: '' };
@@ -20,17 +20,14 @@
       if (ui_state.lastFilter !== filter || ui_state.lastQ !== q) ui_state.page = 0;
       ui_state.lastFilter = filter;
       ui_state.lastQ = q;
-      const today = App.today();
 
       const match = (wd) => {
         const s = store.ws(wd.w) || {};
         switch (filter) {
-          case 'new': if (store.statusOf(wd.w) !== 'new') return false; break;
-          case 'learning': if (store.statusOf(wd.w) !== 'learning') return false; break;
-          case 'mastered': if (store.statusOf(wd.w) !== 'mastered') return false; break;
+          case 'new': if (store.isLearned(wd.w)) return false; break;
+          case 'learned': if (!store.isLearned(wd.w)) return false; break;
           case 'star': if (!s.star) return false; break;
           case 'err': if (!s.err) return false; break;
-          case 'due': if (!(s.lv && s.due <= today)) return false; break;
           case 'fresh': if (!wd.isNew) return false; break;
           default:
         }
@@ -72,11 +69,9 @@
               <div class="row">
                 <div class="seg" id="maskSeg">${[['', '显示全部'], ['zh', '遮中文'], ['en', '遮英文']].map(([k, v]) => `<button data-m="${k}" class="${ui_state.mask === k ? 'active' : ''}">${v}</button>`).join('')}</div>
                 ${list.length ? `<a class="btn sm" href="#/quiz?scope=${filter === 'star' || filter === 'err' ? filter : 'learned'}">✍️ 测试</a>` : ''}
-                ${filter === 'err' && list.length ? '<a class="btn sm primary" href="#/review?src=err&go=1">🔁 复习错题</a>' : ''}
-                ${filter === 'star' && list.length ? '<a class="btn sm primary" href="#/review?src=star&go=1">🔁 复习收藏</a>' : ''}
               </div>
             </div>
-            ${filter === 'new' ? '<div class="tip-box small">💡 已经很熟的词（比如 mother、apple），点右边的 ✅ 直接标为已掌握，不用再花时间背。</div>' : ''}
+            ${filter === 'new' ? '<div class="tip-box small">💡 已经很熟的词（比如 mother、apple），点右边的 ✓ 直接标为已学，不用再花时间背。</div>' : ''}
             ${slice.length ? `<div class="word-list">${slice.map((wd) => rowHtml(wd)).join('')}</div>` : '<div class="empty"><div class="big">🗂️</div>没有符合条件的单词</div>'}
             ${pages > 1 ? `<div class="pager">
               <button class="btn sm" data-page="${ui_state.page - 1}" ${ui_state.page === 0 ? 'disabled' : ''}>上一页</button>
@@ -88,10 +83,8 @@
 
       const rowHtml = (wd) => {
         const html = ui.wordRow(wd, { mask: ui_state.mask });
-        const st = store.statusOf(wd.w);
-        const btn = `<button class="icon-btn" data-master="${esc(wd.w)}" title="${st === 'mastered' ? '取消已掌握' : '标为已掌握'}">${st === 'mastered' ? '🟢' : '✅'}</button>`;
         const unit = `<a class="tiny muted" href="#/unit/${wd.d}" title="所在单元">U${wd.d}</a>`;
-        return html.replace('<div class="actions">', `<div class="actions">${unit}${btn}`);
+        return html.replace('<div class="actions">', `<div class="actions">${unit}`);
       };
 
       draw();
@@ -102,15 +95,7 @@
         const p = e.target.closest('[data-page]');
         if (p && !p.disabled) { ui_state.page = +p.dataset.page; draw(); window.scrollTo(0, 0); return; }
         const m = e.target.closest('[data-m]');
-        if (m) { ui_state.mask = m.dataset.m; draw(); return; }
-        const ms = e.target.closest('[data-master]');
-        if (ms) {
-          const w = ms.dataset.master;
-          const was = store.statusOf(w) === 'mastered';
-          store.setMastered(w, !was);
-          App.toast(was ? `${w}：重新加入学习` : `🟢 ${w}：已掌握`, 1200);
-          draw();
-        }
+        if (m) { ui_state.mask = m.dataset.m; draw(); }
       });
       el.addEventListener('change', (e) => {
         if (e.target.id === 'stage') { ui_state.stage = e.target.value; ui_state.page = 0; draw(); }
@@ -118,7 +103,7 @@
       });
       el.addEventListener('input', App.debounce((e) => {
         if (e.target.id !== 'q') return;
-        q = e.target.value.trim();
+        q = query.q = e.target.value.trim(); // 写回 query，页面刷新后搜索词还在
         ui_state.page = 0;
         ui_state.lastQ = q;
         const pos = e.target.selectionStart;
