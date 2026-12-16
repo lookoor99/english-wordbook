@@ -24,8 +24,7 @@
           每个单元约 20–30 个词，按场景分组，并配有记忆提示和例句。</p>
           <div class="tip-box">
             <b>先说实话：</b>3 个月背完核心 + 进阶词（${WB.stages[0].days.length + advUnits} 个单元，约 4200 词）意味着<b>每天学 2 个单元（约 50 个新词）</b>，
-            加上复习，每天需要 <b>60–90 分钟</b>。如果某段时间工作忙，把“每天新学单元数”改成 1，
-            <b>宁可慢一点，也一定要把复习做完</b>——不复习的新词，一周后会忘掉 70% 以上。
+            如果某段时间工作忙，把“每天新学单元数”改成 1，<b>宁可慢一点，也要把每个单元的对话练熟</b>。
           </div>
         </div>
 
@@ -34,7 +33,7 @@
           <div class="table-wrap"><table class="tbl">
             <tr><th>时间</th><th>单词</th><th>同时练习</th></tr>
             <tr><td class="nowrap">第 1–${coreEnd} 天</td><td><b>核心词</b>（${coreUnits} 单元，${WB.stages[0].days.reduce((a, d) => a + App.DAY_MAP[d].n, 0)} 词）<br><span class="small muted">日常交流、读懂技术文档的基础</span></td>
-              <td class="small">每个例句都<b>跟读</b> 2 遍（点 🔊 听，再模仿）；每天造 4 句自我介绍、工作、生活相关的句子</td></tr>
+              <td class="small">每个例句都<b>跟读</b> 2 遍（点 🔊 听，再模仿）；每个单元的<b>情景对话</b>两个角色都演一遍</td></tr>
             <tr><td class="nowrap">第 ${coreEnd + 1}–${advEnd} 天</td><td><b>进阶词</b>（${advUnits} 单元，${WB.stages[1].days.reduce((a, d) => a + App.DAY_MAP[d].n, 0)} 词）<br><span class="small muted">工作、会议、技术文档常用词</span></td>
               <td class="small">每天用当天的词写 3–5 句英文日记；开始用英文写 git commit、代码注释；读英文技术文档（MDN、Vue / Spring 官方文档）</td></tr>
             <tr><td class="nowrap">之后（选学）</td><td><b>选学词</b>（${WB.stages[2].days.length} 单元，${WB.stages[2].days.reduce((a, d) => a + App.DAY_MAP[d].n, 0)} 词）<br><span class="small muted">低频、书面词，遇到再学也行</span></td>
@@ -46,25 +45,20 @@
         <div class="card">
           <h2>⏰ 每天的流程（按顺序）</h2>
           <ol>
-            <li><b>🔁 复习（15–30 分钟）</b>：先把<a href="#/review">今天到期的单词</a>复习完。看到英文先在心里说出意思，再翻开答案，诚实地评分。</li>
-            <li><b>📗 学新单元（每单元约 15 分钟）</b>：在<a href="#/">今日任务</a>里点“开始学”。每组先读 💡 记忆提示，在脑子里形成画面；每个词<b>大声读 3 遍</b>，例句读 2 遍。</li>
-            <li><b>✍️ 测一测（5–10 分钟）</b>：学完马上做“混合题型”，尤其是<b>拼写和听写</b>——能写出来才是真的会。</li>
-            <li><b>💬 造句（10 分钟）</b>：每个场景挑 2 个词，用自己的工作或生活造句。写完点“复制给 AI 批改”，让 AI 帮你改语法。</li>
-            <li><b>🗣️ 开口（5 分钟）</b>：把今天写的句子大声读出来，最好录音听一听。</li>
+            <li><b>📗 看单词</b>：在<a href="#/">今日任务</a>里点“开始学”。每组先读 💡 记忆提示，在脑子里形成画面；每个词<b>大声读 3 遍</b>，例句读 2 遍。</li>
+            <li><b>🎭 练对话</b>：打开这个单元的<a href="#/dialogue">情景对话</a>，单元里的单词全都在里面。先通读，再“遮住英文”看中文说英文，最后选一个角色跟着连读演一遍。</li>
+            <li><b>✍️ 测一测</b>：做一轮“混合题型”，尤其是<b>拼写和听写</b>——能写出来才是真的会。</li>
+            <li><b>✅ 标为已学</b>：在单元页点“全部标为已学”，进度就会更新。容易忘的词点 ☆ 收藏，有空翻一翻。</li>
           </ol>
         </div>
 
         <div class="card">
-          <h2>🧠 间隔复习是怎么工作的</h2>
-          <p>每个单词有一个“记忆等级”。学完后，它会在第 <b>${store.INTERVALS.slice(1).join('、')}</b> 天再次出现：</p>
+          <h2>✅ 已学、⭐ 收藏和 ❌ 错题</h2>
           <ul class="plain">
-            <li><b>不认识</b>：等级回到 1，明天再复习，本轮也会再出现一次。</li>
-            <li><b>模糊</b>：等级不升，明天再复习。</li>
-            <li><b>认识</b>：等级 +1，间隔变长。</li>
-            <li><b>太简单</b>：直接跳到 30 天后，适合 mother、apple 这种早就会的词。</li>
+            <li><b>已学</b>：点单词旁边的 ✓，或在单元页一次标记整个单元；测试答对的词也会自动算已学。再点一次可以改回未学。</li>
+            <li><b>收藏</b>：点 ☆ 收藏想重点记的词，在<a href="#/words/star">词库 → 收藏</a>里查看，也可以只测收藏的词。</li>
+            <li><b>错题</b>：测试做错的词会进入<a href="#/words/err">错题本</a>，再次答对就会减掉。</li>
           </ul>
-          <p>等级达到 ${store.MASTER_LV}（间隔 30 天以上）就算<b>已掌握</b>。测试中做错的词会进入<b>错题本</b>，并在明天重新复习。</p>
-          <p class="small muted">很熟的词也可以在<a href="#/words/new">词库</a>里直接点 ✅ 标为已掌握，把时间留给真正的生词。</p>
         </div>
 
         <div class="card">
@@ -81,9 +75,6 @@
         <div class="card">
           <h2>📐 这本单词书是怎么设计的</h2>
           <ol>${WB.intro.design.map((x) => `<li class="small">${esc(x)}</li>`).join('')}</ol>
-          <h3>原书建议的背诵方法</h3>
-          <ol>${WB.intro.howto.map((x) => `<li class="small">${esc(x)}</li>`).join('')}</ol>
-          <p class="small muted">${esc(WB.intro.advice)}</p>
         </div>
 
         <div class="card">
@@ -99,12 +90,8 @@
           <h2>⌨️ 快捷键</h2>
           <div class="table-wrap"><table class="tbl">
             <tr><th>页面</th><th>按键</th><th>作用</th></tr>
-            <tr><td>卡片学习 / 复习</td><td><span class="kbd">空格</span> <span class="kbd">Enter</span></td><td>显示答案 / 下一组</td></tr>
-            <tr><td></td><td><span class="kbd">1</span> <span class="kbd">2</span> <span class="kbd">3</span> <span class="kbd">4</span></td><td>不认识 / 模糊 / 认识 / 太简单</td></tr>
-            <tr><td></td><td><span class="kbd">P</span> <span class="kbd">S</span></td><td>朗读 / 收藏</td></tr>
             <tr><td>测试</td><td><span class="kbd">1</span>–<span class="kbd">4</span></td><td>选择选项</td></tr>
             <tr><td></td><td><span class="kbd">Enter</span></td><td>提交 / 下一题</td></tr>
-            <tr><td>造句</td><td><span class="kbd">Ctrl</span> + <span class="kbd">Enter</span></td><td>检查句子</td></tr>
           </table></div>
         </div>
 
